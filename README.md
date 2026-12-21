@@ -1,19 +1,15 @@
 # Invisibility Cloak (Resident Evil Requiem)
 
-A REFramework Lua mod for Resident Evil Requiem that gives you an invisibility cloak with an energy bar.
-
-Press the hotkey and enemies lose track of you completely. They stop chasing, stop searching and can't see, hear or feel you until the cloak ends. Attacking, running out of energy or pressing the hotkey again ends it. It never turns back on by itself.
-
 ## Features
 
-- **Toggle cloak:** keyboard key (default `K`) or a controller combo (default `L3 + R3`), both rebindable in the menu.
-- **Energy bar:** drains while cloaked (20 s by default) and refills slowly while uncloaked (60 s from empty by default). You can cloak at any charge above 0%.
-- **Attacking breaks it:** shooting, melee or throwing ends the cloak. You turn it back on yourself. This can be switched off.
-- **Truly unseen:** enemies drop their current chase, and sight, peripheral sight, flashlight, hearing, touch and alerts from other enemies are all ignored while you're cloaked.
-- **Boss setting:** `Off` (bosses see you; the default), `Partial` (bosses can't see you but still hear and feel you) or `Full`.
-- **Cloak effects:** black-grey screen tint with a vignette that pulses when energy runs low, and a flash when the cloak breaks. Your character model is not changed: RE9 body and clothing materials have no transparency setting.
-- **HUD:** an energy bar you can move and resize, with the state shown (Active, Recharging, Ready, Empty).
-- **Safe:** the pause menu and inventory pause the bar, while cutscenes, death and loading end the cloak. Every enemy setting the mod changes is put back when the cloak ends.
+- Toggle cloak: keyboard key (default `K`) or a controller combo (default `L3 + R3`), both rebindable in the menu.
+- Energy bar: drains while cloaked (20 s by default) and refills slowly while uncloaked (60 s from empty by default). You can cloak at any charge above 0%.
+- Attacking breaks it: shooting, melee or throwing ends the cloak. You turn it back on yourself. This can be switched off.
+- Truly unseen: enemies drop their current chase, and sight, peripheral sight, flashlight, hearing, touch and alerts from other enemies are all ignored while you're cloaked.
+- Boss setting: `Off` (bosses see you; the default), `Partial` (bosses can't see you but still hear and feel you) or `Full`.
+- Cloak effects: black-grey screen tint with a vignette that pulses when energy runs low, and a flash when the cloak breaks. Your character model is not changed: RE9 body and clothing materials have no transparency setting.
+- HUD: an energy bar you can move and resize, with the state shown (Active, Recharging, Ready, Empty).
+- Safe: the pause menu and inventory pause the bar, while cutscenes, death and loading end the cloak. Every enemy setting the mod changes is put back when the cloak ends.
 
 ## Requirements
 
