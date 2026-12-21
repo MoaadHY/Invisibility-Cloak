@@ -22,29 +22,35 @@ M.debug = {
     last_shell_owner = "none",
 }
 
+local function invoke_call(obj, method, ...) return obj:call(method, ...) end
+local function invoke_field(obj, field) return obj:get_field(field) end
+local function invoke_address(obj) return obj:get_address() end
+local function invoke_td(obj) return obj:get_type_definition() end
+local function invoke_full_name(td) return td:get_full_name() end
+
 local function safe_call(obj, method, ...)
     if obj == nil then return false, nil end
-    return pcall(obj.call, obj, method, ...)
+    return pcall(invoke_call, obj, method, ...)
 end
 M.safe_call = safe_call
 
 local function safe_field(obj, field)
     if obj == nil then return false, nil end
-    return pcall(obj.get_field, obj, field)
+    return pcall(invoke_field, obj, field)
 end
 
 function M.get_address(obj)
     if obj == nil then return nil end
-    local ok, addr = pcall(obj.get_address, obj)
+    local ok, addr = pcall(invoke_address, obj)
     if ok and addr ~= nil then return addr end
     return nil
 end
 
 function M.get_type_name(obj)
     if obj == nil then return "" end
-    local ok, td = pcall(obj.get_type_definition, obj)
+    local ok, td = pcall(invoke_td, obj)
     if not ok or td == nil then return "" end
-    local ok2, name = pcall(td.get_full_name, td)
+    local ok2, name = pcall(invoke_full_name, td)
     return (ok2 and name) or ""
 end
 
@@ -152,6 +158,9 @@ end
 function M.get_game_state()
     local state = M.get_game_state_raw()
     if state ~= "paused" then M.debug.pause_why = "none" end
+    if state ~= "ok" and M.debug.pause_why ~= "playable time stopped" then
+        play_last_change = nil
+    end
     return state
 end
 
@@ -176,7 +185,7 @@ function M.get_game_state_raw()
 
     if pause_mgr ~= nil then
         local ok_pb, bits = safe_field(pause_mgr, "_CurrentPauseTypeBits")
-        local pbits = (ok_pb and type(bits) == "number") and bits or 0
+        local pbits = (ok_pb and type(bits) == "number" and math.tointeger(bits)) or 0
         M.debug.pause_bits = pbits
         if (pbits & 1) ~= 0 then
             M.debug.pause_why = "pause bits"
@@ -217,6 +226,7 @@ end
 
 function M.get_enemy_contexts()
     local out = {}
+    char_mgr = sdk.get_managed_singleton("app.CharacterManager")
     if char_mgr == nil then return out end
     local ok, list_obj = safe_call(char_mgr, "get_EnemyContextList")
     if not ok or list_obj == nil then return out end
@@ -331,7 +341,7 @@ function M.get_pad_buttons()
     local ok, dev = pcall(pad_get_device.call, pad_get_device, nil)
     if not ok or dev == nil then return 0 end
     local ok_b, bits = safe_call(dev, "get_Button")
-    if ok_b and type(bits) == "number" then return bits end
+    if ok_b and type(bits) == "number" then return math.tointeger(bits) or 0 end
     return 0
 end
 
@@ -354,11 +364,13 @@ local function install_shell_hook()
     local ok = pcall(sdk.hook, m, function(args)
         M.debug.shell_calls = M.debug.shell_calls + 1
         local paddr = M.player_go_addr
-        if paddr == nil or args[6] == nil then return end
+        if paddr == nil or args == nil or args[6] == nil then return end
         local ok_i, info = pcall(sdk.to_managed_object, args[6])
         if not ok_i or info == nil then return end
-        local _, owner = safe_call(info, "get_Owner")
-        local _, gen = safe_call(info, "get_GenerateOwner")
+        local ok_o, owner = safe_call(info, "get_Owner")
+        if not ok_o then owner = nil end
+        local ok_g, gen = safe_call(info, "get_GenerateOwner")
+        if not ok_g then gen = nil end
         local oa, ga = M.get_address(owner), M.get_address(gen)
         if oa == paddr or ga == paddr then
             M.shell_events = M.shell_events + 1

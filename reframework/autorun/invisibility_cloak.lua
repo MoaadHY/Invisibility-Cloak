@@ -18,8 +18,7 @@ dlog.info("Invisibility Cloak %s loaded", config.VERSION)
 bridge.install_hooks()
 stealth.install_hooks(cfg)
 
-local key_was_down = false
-local pad_was_down = false
+local toggle_was_down = false
 local seen_shells = bridge.shell_events
 local last_now = nil
 local last_game = nil
@@ -35,8 +34,9 @@ local function read_toggle()
         local bits = bridge.get_pad_buttons()
         pad_down = (bits & cfg.pad_combo) == cfg.pad_combo
     end
-    local pressed = (key_down and not key_was_down) or (pad_down and not pad_was_down)
-    key_was_down, pad_was_down = key_down, pad_down
+    local down = key_down or pad_down
+    local pressed = down and not toggle_was_down
+    toggle_was_down = down
     return pressed
 end
 
@@ -107,7 +107,9 @@ end
 re.on_frame(function()
     local now = os.clock()
     config.flush(cfg, now)
+    local was_binding = ui.binding_key
     ui.poll_binding(cfg, now)
+    if was_binding and not ui.binding_key then toggle_was_down = true end
     if cfg.enabled or cloak.active or stealth.is_busy() or visuals.is_busy() then
         guarded(frame, now)
     else

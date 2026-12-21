@@ -104,6 +104,8 @@ end
 -- Errors and script reset.
 function M.restore_all()
     fade_t = 0.0
+    flash_t = 0.0
+    deny_t = 0.0
 end
 
 -- True while the overlay is still fading out.
@@ -128,6 +130,7 @@ function M.update(cfg, dt, now, cloak, game)
         -- Loading, death: no overlay.
         fade_t = 0.0
         flash_t = 0.0
+        deny_t = 0.0
         return
     end
 

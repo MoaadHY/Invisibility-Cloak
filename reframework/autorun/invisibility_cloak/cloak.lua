@@ -79,12 +79,16 @@ function M.update(dt, inp, cfg)
         return
     end
 
+    if type(M.energy) ~= "number" or M.energy ~= M.energy then M.energy = 0.0 end
+    M.energy = math.max(0.0, math.min(1.0, M.energy))
+
     if inp.toggle then
         if M.active then
             turn_off("manual")
             return
         elseif M.energy > EPS then
             turn_on(inp.attacking)
+            return
         else
             M.denied = true
         end
@@ -101,15 +105,21 @@ function M.update(dt, inp, cfg)
                 return
             end
         end
-        M.energy = M.energy - dt / cfg.energy_duration
+        local dur = cfg.energy_duration
+        if type(dur) == "number" and dur == dur and dur > 0 then
+            M.energy = math.max(0.0, M.energy - dt / dur)
+        end
         if M.energy <= EPS then
             M.energy = 0.0
             turn_off("empty")
         end
     else
         M.since_off = M.since_off + dt
-        if M.since_off >= cfg.recharge_delay and M.energy < 1.0 then
-            M.energy = math.min(1.0, M.energy + dt / cfg.recharge_duration)
+        local delay = cfg.recharge_delay
+        local rdur = cfg.recharge_duration
+        if type(delay) ~= "number" or delay ~= delay or delay < 0 then delay = 0.0 end
+        if M.since_off >= delay and M.energy < 1.0 and type(rdur) == "number" and rdur == rdur and rdur > 0 then
+            M.energy = math.min(1.0, M.energy + dt / rdur)
         end
     end
 end

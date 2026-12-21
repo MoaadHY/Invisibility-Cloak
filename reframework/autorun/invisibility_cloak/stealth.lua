@@ -40,7 +40,7 @@ M.hook_status = {}
 local function addr_of_arg(p)
     if p == nil then return nil end
     local ok, v = pcall(sdk.to_int64, p)
-    if ok then return v end
+    if ok and type(v) == "number" then return math.tointeger(v) end
     return nil
 end
 
@@ -68,20 +68,27 @@ local function take_flag(fsc, owned, name, prop, want)
     end
 end
 
+-- Puts back one flag we set; skips it if the game changed it in the meantime.
+local function release_flag(fsc, owned, prop)
+    local want = owned[prop]
+    if want == nil then return end
+    local ok, cur = bridge.safe_call(fsc, "get_" .. prop)
+    if ok and cur == want then
+        if bridge.safe_call(fsc, "set_" .. prop, not want) then
+            M.stats.restored = M.stats.restored + 1
+            owned[prop] = nil
+        end
+    elseif ok then
+        owned[prop] = nil -- the game changed it since: it owns the flag now
+    end
+end
+
 -- Puts back flags we set; skips any the game changed in the meantime. A flag whose read or
 -- write failed stays in owned so it is tried again. Returns true when nothing is left.
 -- Only ever called with a component taken from the current scan.
 local function release_flags(fsc, owned)
-    for prop, want in pairs(owned) do
-        local ok, cur = bridge.safe_call(fsc, "get_" .. prop)
-        if ok and cur == want then
-            if bridge.safe_call(fsc, "set_" .. prop, not want) then
-                M.stats.restored = M.stats.restored + 1
-                owned[prop] = nil
-            end
-        elseif ok then
-            owned[prop] = nil -- the game changed it since: it owns the flag now
-        end
+    for prop in pairs(owned) do
+        release_flag(fsc, owned, prop)
     end
     return next(owned) == nil
 end
@@ -102,6 +109,8 @@ local function apply(e, now, cfg)
         take_flag(e.fsc, e.owned, e.name, "IsTargetUnFind", true)
         if cfg.override_unlosable then
             take_flag(e.fsc, e.owned, e.name, "IsTargetUnlosable", false)
+        elseif e.owned.IsTargetUnlosable ~= nil then
+            release_flag(e.fsc, e.owned, "IsTargetUnlosable")
         end
         if now - (e.last_lose or -100.0) >= LOSE_INTERVAL or now < (e.last_lose or 0) then
             e.last_lose = now
@@ -141,6 +150,8 @@ local function keep_leftover(addr, e)
         leftovers[addr] = { fsc_addr = e.fsc_addr, owned = e.owned, name = e.name }
     elseif lo.fsc_addr == e.fsc_addr then
         for prop, want in pairs(e.owned) do lo.owned[prop] = want end
+    else
+        leftovers[addr] = { fsc_addr = e.fsc_addr, owned = e.owned, name = e.name }
     end
 end
 
@@ -216,10 +227,22 @@ local function scan(now, cfg, cloaked)
         if enemy.addr ~= nil then
             if leftover_count > 0 then sweep_leftover(enemy) end
             local e = entries[enemy.addr]
-            -- A pooled GameObject can come back as a different enemy: release and start over.
-            if e ~= nil and e.ctx_addr ~= bridge.get_address(enemy.ctx) then
-                release_live(enemy.addr, e)
-                e = nil
+            -- Verify the cached FindStateController still belongs to this live GameObject before
+            -- touching it; a pooled GameObject can come back with a different controller or enemy.
+            if e ~= nil then
+                local live_fsc = bridge.get_component(enemy.go, "app.FindStateController")
+                if bridge.get_address(live_fsc) ~= e.fsc_addr then
+                    unlevel(e)
+                    entries[enemy.addr] = nil
+                    if live_fsc == nil and next(e.owned) ~= nil then keep_leftover(enemy.addr, e) end
+                    e = nil
+                else
+                    e.fsc = live_fsc
+                    if e.ctx_addr ~= bridge.get_address(enemy.ctx) then
+                        release_live(enemy.addr, e)
+                        e = nil
+                    end
+                end
             end
             local level = nil
             if cloaked and not enemy.dead then level = level_for(enemy, cfg) end
@@ -281,6 +304,7 @@ function M.release_all(reason)
     -- Hooks stop acting at once.
     for k in pairs(fsc_level) do fsc_level[k] = nil end
     for k in pairs(sensor_level) do sensor_level[k] = nil end
+    if n == 0 and leftover_count == 0 then return end
     local ok, err = pcall(scan, os.clock(), { boss_mode = 1 }, false)
     if not ok then dlog.error("release scan failed: %s", tostring(err)) end
     -- Anything still listed (scan failed) is parked without calls.
@@ -298,7 +322,7 @@ local SKIP = nil
 
 local function skip_if(level_tbl, need_full)
     return function(args)
-        if not active then return end
+        if not active or args == nil then return end
         local lvl = level_tbl[addr_of_arg(args[2])]
         if lvl == nil then return end
         if need_full and lvl ~= "full" then return end
@@ -349,7 +373,7 @@ function M.install_hooks(cfg_ref)
     -- Direct find requests (damage, other enemies calling out, scripts). Sight-level enemies
     -- only refuse sight-based ones.
     local function find_gate(args)
-        if not active then return end
+        if not active or args == nil then return end
         local lvl = fsc_level[addr_of_arg(args[2])]
         if lvl == nil then return end
         if lvl == "sight" then
@@ -373,7 +397,7 @@ local function install_sensor_hooks(cfg_ref)
     sensor_hooks_installed = true
     local function sensor_gate(need_full)
         return function(args)
-            if not active or not cfg_ref.block_sensors then return end
+            if not active or not cfg_ref.block_sensors or args == nil then return end
             local lvl = sensor_level[addr_of_arg(args[2])]
             if lvl == nil then return end
             if need_full and lvl ~= "full" then return end
