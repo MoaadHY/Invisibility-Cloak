@@ -1,0 +1,16 @@
+# Logs, dumps, and packaged archives
+*.log
+*.zip
+il2cpp_dump*.json
+reframework/data/
+
+# Local notes and helpers (kept out of the public repo)
+HANDOFF.md
+AGENTS.md
+*.local.*
+deploy.ps1
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+.vscode/
